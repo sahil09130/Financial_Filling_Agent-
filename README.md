@@ -2,6 +2,10 @@
 
 Work in progress. See `docs/PLAN.md` for the architecture and phases.
 
+The agent plans the search, retrieves, reads out figures, and then code checks them: each number
+must appear in its cited source, arithmetic is done by a Python calculator, and it retries at most
+twice before saying the answer was not found.
+
 ```
 uv sync --group ingest
 cp .env.example .env          # add GROQ_API_KEY

@@ -26,14 +26,16 @@ class Retriever:
         self.years = {p.payload["year"] for p in points}
         self.documents = {p.payload["document"] for p in points}
 
-    def search(self, question: str) -> list[Chunk]:
+    def search(self, question: str, query: str | None = None) -> list[Chunk]:
+        """`question` sets the filters; `query` is what is matched, if it differs."""
         settings = self.settings
+        query = query or question
         limit = settings.candidates if self.reranker else settings.top_k
         where = metadata_filter(question, self.years) if settings.metadata_filters else None
-        dense = next(iter(self.dense.query_embed(question))).tolist()
+        dense = next(iter(self.dense.query_embed(query))).tolist()
 
         if settings.hybrid:
-            sparse = next(iter(self.sparse.query_embed(question)))
+            sparse = next(iter(self.sparse.query_embed(query)))
             response = self.client.query_points(
                 settings.collection,
                 prefetch=[
@@ -55,7 +57,7 @@ class Retriever:
                 settings.collection, query=dense, using="dense", query_filter=where, limit=limit
             )
         chunks = [Chunk.model_validate(p.payload) for p in response.points]
-        return self.rerank(question, chunks)[: settings.top_k]
+        return self.rerank(query, chunks)[: settings.top_k]
 
     def rerank(self, question: str, chunks: list[Chunk]) -> list[Chunk]:
         if not self.reranker or not chunks:

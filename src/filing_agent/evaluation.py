@@ -112,9 +112,13 @@ def summarise(results: list[Result], top_k: int) -> dict[str, float | int | None
             if r.question.value is not None
         ]
     )
+    scores["clarification_rate"] = mean(
+        [float(r.answer is not None and r.answer.clarification) for r in attempted]
+    )
+    # Asking the user something back is not a refusal.
     scores["refusal_accuracy"] = mean(
         [
-            float(r.answer is not None and not r.answer.found)
+            float(r.answer is not None and not r.answer.found and not r.answer.clarification)
             for r in attempted
             if r.question.category == "unanswerable"
         ]

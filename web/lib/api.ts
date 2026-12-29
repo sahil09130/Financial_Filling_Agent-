@@ -6,6 +6,8 @@ export type Answer = {
   citations: Citation[];
   value: number | null;
   unit: string | null;
+  calculation: string | null;
+  clarification: boolean;
 };
 
 export async function getDocuments(): Promise<string[]> {

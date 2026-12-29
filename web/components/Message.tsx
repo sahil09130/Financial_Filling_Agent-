@@ -34,7 +34,14 @@ export function Message({ turn, selected, onSelect, onRetry }: Props) {
         </div>
       )}
 
-      {answer && !answer.found && (
+      {answer?.clarification && (
+        <div className="rounded-2xl border border-accent/40 bg-accent/10 p-5">
+          <p className="font-medium">{answer.text}</p>
+          <p className="mt-1 text-sm text-muted">Reply below and I will add it to your question.</p>
+        </div>
+      )}
+
+      {answer && !answer.found && !answer.clarification && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">
           <p className="font-medium">{answer.text}</p>
           <p className="mt-1 text-sm text-muted">
@@ -51,6 +58,12 @@ export function Message({ turn, selected, onSelect, onRetry }: Props) {
             </p>
           )}
           <p className="leading-relaxed">{answer.text}</p>
+          {answer.calculation && (
+            <p className="mt-3 rounded-xl bg-bg px-3 py-2 font-mono text-sm text-muted">
+              <span className="mr-2 font-sans text-xs uppercase">Calculated</span>
+              {answer.calculation}
+            </p>
+          )}
           <div className="mt-4 border-t border-line pt-3">
             <p className="mb-2 text-xs font-medium tracking-wide text-muted uppercase">Sources</p>
             <ul className="flex flex-wrap gap-2">

@@ -8,7 +8,7 @@ import { ask, type Citation, documentLabel, getDocuments } from "@/lib/api";
 
 const DEMO_EXAMPLES = [
   ["Lookup", "What was consolidated revenue from operations in FY2024-25?"],
-  ["Standalone", "What was standalone profit for the year in FY2025-26?"],
+  ["Calculation", "By what percentage did consolidated revenue grow from FY2024-25 to FY2025-26?"],
   ["Explanation", "Why did consolidated revenue change in FY2025-26?"],
   ["Not in the reports", "What was the chief executive's salary in FY2024-25?"],
 ];
@@ -53,7 +53,10 @@ export default function Home() {
   function submit(event?: FormEvent) {
     event?.preventDefault();
     const question = draft.trim();
-    if (question && !busy) send(question);
+    if (!question || busy) return;
+    // A reply to a clarifying question is joined to the question it was about.
+    const last = turns.at(-1);
+    send(last?.answer?.clarification ? `${last.question} (${question})` : question);
   }
 
   const demo = documents?.some((d) => d.startsWith("zentara")) ?? false;
@@ -163,7 +166,7 @@ export default function Home() {
             </button>
           </div>
           <p className="mt-2 text-center text-xs text-muted">
-            Each question is answered on its own. Check figures against the cited page.
+            Each question is answered on its own, apart from replies to a clarification. Check figures against the cited page.
           </p>
         </form>
       </div>

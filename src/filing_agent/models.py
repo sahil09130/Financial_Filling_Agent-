@@ -33,3 +33,5 @@ class Answer(BaseModel):
     citations: list[Citation] = []
     value: float | None = None  # the single number asked for, if there is one
     unit: Unit | None = None
+    calculation: str | None = None  # the arithmetic the calculator did
+    clarification: bool = False  # `text` is a question back to the user

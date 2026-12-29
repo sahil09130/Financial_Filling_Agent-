@@ -32,7 +32,11 @@ def create_app(ask: Callable[[str], Answer], raw_dir: Path) -> FastAPI:
         try:
             return ask(body.question)
         except groq.RateLimitError:
-            raise HTTPException(429, "Groq rate limit reached. Wait a moment and retry.") from None
+            raise HTTPException(
+                429,
+                "Groq rate limit reached. The per-minute limit clears quickly; "
+                "the daily one takes hours.",
+            ) from None
 
     def find_pdf(name: str) -> Path:
         # Only names listed from the folder are served, so a path cannot escape it.

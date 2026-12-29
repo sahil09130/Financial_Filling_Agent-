@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     hybrid: bool = True
     rerank: bool = True
     candidates: int = 20  # fetched before fusion and reranking
+    context_chunks: int = 8  # most chunks the agent shows the model
+    max_retries: int = 2
     top_k: int = 6
     # bge-small reads at most 512 tokens, so chunks stay near that size.
     chunk_chars: int = 1500

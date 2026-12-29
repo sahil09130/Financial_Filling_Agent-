@@ -17,6 +17,7 @@ import groq
 import openai
 from qdrant_client import QdrantClient
 
+from filing_agent.agent.graph import build_graph, llm_call, run_agent
 from filing_agent.answer import SYSTEM, Draft, answer_question, format_sources
 from filing_agent.config import ROOT, Settings
 from filing_agent.evaluation import Question, Result, first_rank, load_questions, summarise
@@ -96,10 +97,36 @@ def cached_answer(settings: Settings, llm, question: str, chunks: list[Chunk]) -
     return answer
 
 
+def cached_call(settings: Settings, call):
+    """Cache each of the agent's LLM calls, so a stopped run resumes where it was."""
+
+    def wrapped(schema, messages):
+        path = cache_file(
+            settings,
+            "agent",
+            settings.llm_provider,
+            settings.llm_model,
+            json.dumps(schema.model_json_schema()),
+            json.dumps(messages),
+        )
+        if path.exists():
+            return schema.model_validate_json(path.read_text(encoding="utf-8"))
+        reply = call(schema, messages)
+        save(path, reply.model_dump_json())
+        return reply
+
+    return wrapped
+
+
 def run(
-    settings: Settings, questions: list[Question], retrieval_only: bool, use_ragas: bool
+    settings: Settings,
+    questions: list[Question],
+    retrieval_only: bool,
+    use_ragas: bool,
+    pipeline: str,
 ) -> list[Result]:
     client = QdrantClient(path=str(settings.processed_dir / "qdrant"))
+    # Stays open to the end: the agent searches between its LLM calls.
     try:
         try:
             retriever = open_retriever(client, settings)
@@ -108,31 +135,40 @@ def run(
         if missing := {q.document for q in questions if q.document} - retriever.documents:
             sys.exit(f"Not indexed, so these scores would be meaningless: {sorted(missing)}")
         retrieved = [retriever.search(q.question) for q in questions]
+
+        results = [
+            Result(question=q, rank=first_rank(q, c))
+            for q, c in zip(questions, retrieved, strict=True)
+        ]
+        if retrieval_only:
+            return results
+
+        llm = make_llm(settings)
+        judge = Judge(settings) if use_ragas else None
+        graph = None
+        if pipeline == "agent":
+            graph = build_graph(cached_call(settings, llm_call(llm)), retriever, settings)
+        for number, (result, chunks) in enumerate(zip(results, retrieved, strict=True)):
+            try:
+                question = result.question.question
+                if graph:
+                    state = run_agent(graph, question)
+                    result.answer, chunks = state["answer"], state.get("chunks", [])
+                else:
+                    result.answer = cached_answer(settings, llm, question, chunks)
+                if judge:
+                    judge.score(result, chunks)
+            except RATE_LIMITS as error:
+                print(f"Rate limit reached, stopping. Run again later to resume.\n{error}")
+                for rest in results[number:]:
+                    rest.pending = rest.answer is None
+                break
+            except Exception as error:  # one bad reply must not lose the whole run
+                result.error = f"{type(error).__name__}: {error}"
+            print(f"  {result.question.id} done", flush=True)
+        return results
     finally:
         client.close()
-
-    results = [
-        Result(question=q, rank=first_rank(q, c)) for q, c in zip(questions, retrieved, strict=True)
-    ]
-    if retrieval_only:
-        return results
-
-    llm = make_llm(settings)
-    judge = Judge(settings) if use_ragas else None
-    for number, (result, chunks) in enumerate(zip(results, retrieved, strict=True)):
-        try:
-            result.answer = cached_answer(settings, llm, result.question.question, chunks)
-            if judge:
-                judge.score(result, chunks)
-        except RATE_LIMITS as error:
-            print(f"Rate limit reached, stopping. Run again later to resume.\n{error}")
-            for rest in results[number:]:
-                rest.pending = rest.answer is None
-            break
-        except Exception as error:  # one bad reply must not lose the whole run
-            result.error = f"{type(error).__name__}: {error}"
-        print(f"  {result.question.id} done", flush=True)
-    return results
 
 
 def git_commit() -> str:
@@ -145,6 +181,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--questions", type=Path, default=ROOT / "eval" / "questions.csv")
     parser.add_argument("--split", choices=["dev", "test", "all"], default="dev")
+    parser.add_argument(
+        "--pipeline",
+        choices=["agent", "simple"],
+        default="agent",
+        help="simple is one LLM call with no checks, for comparison",
+    )
     parser.add_argument("--label", default="run", help="name of the results file")
     parser.add_argument("--retrieval-only", action="store_true", help="no LLM calls")
     parser.add_argument("--ragas", action="store_true", help="also run the LLM-judged metrics")
@@ -164,7 +206,7 @@ def main() -> None:
     if not questions:
         sys.exit(f"No VERIFIED questions for split {args.split!r} in {args.questions}.")
 
-    results = run(settings, questions, args.retrieval_only, args.ragas)
+    results = run(settings, questions, args.retrieval_only, args.ragas, args.pipeline)
     scores = summarise(results, settings.top_k)
     unverified = any(q.status != "VERIFIED" for q in questions)
     # Unverified runs go to the ignored data folder so they cannot pass as results.
@@ -172,6 +214,7 @@ def main() -> None:
     report = {
         "commit": git_commit(),
         "split": args.split,
+        "pipeline": None if args.retrieval_only else args.pipeline,
         "unverified_rows_included": unverified,
         "llm_model": None if args.retrieval_only else settings.llm_model,
         "judge_model": settings.judge_model if args.ragas else None,

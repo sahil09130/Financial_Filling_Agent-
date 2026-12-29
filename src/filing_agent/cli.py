@@ -61,20 +61,22 @@ def ingest(settings: Settings, pages: tuple[int, int] | None, only: str | None) 
 def ask(settings: Settings, question: str) -> None:
     from qdrant_client import QdrantClient
 
-    from filing_agent.answer import answer_question
+    from filing_agent.agent.graph import build_graph, llm_call, run_agent
     from filing_agent.llm import make_llm
     from filing_agent.retrieval.search import open_retriever
 
     client = QdrantClient(path=str(settings.processed_dir / "qdrant"))
     try:
         llm = make_llm(settings)  # fail early if the key is missing
-        chunks = open_retriever(client, settings).search(question)
+        graph = build_graph(llm_call(llm), open_retriever(client, settings), settings)
+        answer = run_agent(graph, question)["answer"]
     except RuntimeError as error:
         sys.exit(str(error))
     finally:
         client.close()
-    answer = answer_question(llm, question, chunks)
     print(answer.text)
+    if answer.calculation:
+        print(f"  calculation: {answer.calculation}")
     for c in answer.citations:
         printed = f" (printed page {c.printed_page})" if c.printed_page else ""
         print(f"  - {c.document}, PDF page {c.page}{printed}")
@@ -84,7 +86,7 @@ def serve(settings: Settings, port: int) -> None:
     import uvicorn
     from qdrant_client import QdrantClient
 
-    from filing_agent.answer import answer_question
+    from filing_agent.agent.graph import build_graph, llm_call, run_agent
     from filing_agent.api.main import create_app
     from filing_agent.llm import make_llm
     from filing_agent.models import Answer
@@ -98,8 +100,10 @@ def serve(settings: Settings, port: int) -> None:
         except RuntimeError as error:
             sys.exit(str(error))
 
+        graph = build_graph(llm_call(llm), retriever, settings)
+
         def respond(question: str) -> Answer:
-            return answer_question(llm, question, retriever.search(question))
+            return run_agent(graph, question)["answer"]
 
         # Local machine only: there is no login.
         uvicorn.run(create_app(respond, settings.raw_dir), host="127.0.0.1", port=port)

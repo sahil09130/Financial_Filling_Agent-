@@ -11,6 +11,7 @@ from docling_core.types.doc import (
     TextItem,
 )
 
+from filing_agent.ingest.units import UNIT
 from filing_agent.models import Basis, Chunk
 
 FURNITURE = {DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER}
@@ -19,7 +20,6 @@ STATEMENT_HEADING = re.compile(
     r"notes?\b|balance sheet|statement|cash flow|profit and loss|schedule|^\d+(\.\d+)*[.\s]",
     re.IGNORECASE,
 )
-UNIT = re.compile(r"(?:INR|₹|Rs\.?)\s*(?:in\s+)?(crore|lakh|million|billion)", re.IGNORECASE)
 
 
 def fiscal_year(stem: str) -> str:
