@@ -5,7 +5,7 @@ A production-style agent that answers questions about Infosys annual reports, do
 The approved architecture, phases and constraints are in `docs/PLAN.md`.
 
 ## Status
-Phases 1 and 2 are built and run only on SYNTHETIC demo reports; demo numbers are never reported as project results. `eval/questions.csv` is empty until the real Infosys PDFs are in `data/raw/`; then draft the 50 UNVERIFIED rows for the owner to check and record the baseline. Phase 3 comparisons need that real baseline. Measured Groq limits: 100 requests/day, 8K tokens/min. Seen on demo data: basis label carries onto unrelated later pages; RAGAS judge (gpt-oss-20b) scored a correct table-based answer 0 faithfulness.
+Phases 1 and 2 are built and run only on SYNTHETIC demo reports; demo numbers are never reported as project results. `eval/questions.csv` is empty until the real Infosys PDFs are in `data/raw/`; then draft the 50 UNVERIFIED rows for the owner to check and record the baseline. Phase 3 comparisons need that real baseline. A Next.js chat in `web/` (brought forward from phase 6 at the owner's request) talks to a minimal FastAPI app; streaming, tracing and deployment are not built. Measured Groq limits: 100 requests/day, 8K tokens/min. Seen on demo data: basis label carries onto unrelated later pages; RAGAS judge (gpt-oss-20b) scored a correct table-based answer 0 faithfulness.
 
 ## How to work
 - Build one phase at a time. At the end of each: run the tests, show the real output, explain the key design choices in simple language, commit, and stop until the owner says continue.

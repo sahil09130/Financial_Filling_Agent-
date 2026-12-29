@@ -123,7 +123,7 @@ def main() -> None:
     ingest_parser.add_argument("--file", help="only this PDF in data/raw")
     ask_parser = commands.add_parser("ask", help="answer a question")
     ask_parser.add_argument("question")
-    serve_parser = commands.add_parser("serve", help="local web page")
+    serve_parser = commands.add_parser("serve", help="API for the web app")
     serve_parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 

@@ -1,16 +1,19 @@
-"""A small local web app: ask a question, then open the cited page. No streaming yet."""
+"""HTTP API for the web app in `web/`. No streaming yet."""
 
+import io
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
 import groq
+import pypdfium2
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from filing_agent.models import Answer
 
-PAGE = Path(__file__).with_name("index.html")
+PDFIUM_LOCK = threading.Lock()  # PDFium is not thread-safe
 
 
 class Ask(BaseModel):
@@ -19,10 +22,6 @@ class Ask(BaseModel):
 
 def create_app(ask: Callable[[str], Answer], raw_dir: Path) -> FastAPI:
     app = FastAPI(title="Financial Filing Agent")
-
-    @app.get("/")
-    def home() -> FileResponse:
-        return FileResponse(PAGE)
 
     @app.get("/info")
     def info() -> dict[str, list[str]]:
@@ -35,14 +34,32 @@ def create_app(ask: Callable[[str], Answer], raw_dir: Path) -> FastAPI:
         except groq.RateLimitError:
             raise HTTPException(429, "Groq rate limit reached. Wait a moment and retry.") from None
 
-    @app.get("/documents/{name}")
-    def document(name: str) -> FileResponse:
+    def find_pdf(name: str) -> Path:
         # Only names listed from the folder are served, so a path cannot escape it.
         allowed = {p.name: p for p in raw_dir.glob("*.pdf")}
         if name not in allowed:
             raise HTTPException(404, "No such document")
+        return allowed[name]
+
+    @app.get("/documents/{name}")
+    def document(name: str) -> FileResponse:
         return FileResponse(
-            allowed[name], media_type="application/pdf", content_disposition_type="inline"
+            find_pdf(name), media_type="application/pdf", content_disposition_type="inline"
         )
+
+    @app.get("/documents/{name}/pages/{number}")
+    def page_image(name: str, number: int) -> Response:
+        path = find_pdf(name)
+        with PDFIUM_LOCK:
+            pdf = pypdfium2.PdfDocument(path)
+            try:
+                if not 1 <= number <= len(pdf):
+                    raise HTTPException(404, "No such page")
+                image = pdf[number - 1].render(scale=2).to_pil()
+            finally:
+                pdf.close()
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        return Response(buffer.getvalue(), media_type="image/png")
 
     return app

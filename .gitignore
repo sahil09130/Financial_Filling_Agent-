@@ -12,3 +12,7 @@ data/raw/*
 data/processed/
 .claude/settings.local.json
 data/demo/
+web/node_modules/
+web/.next/
+web/next-env.d.ts
+web/*.tsbuildinfo

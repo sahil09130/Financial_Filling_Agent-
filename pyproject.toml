@@ -10,6 +10,7 @@ dependencies = [
     "langchain-groq>=1.2.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pypdfium2>=5.16.1",
     "qdrant-client>=1.21.0",
     "uvicorn>=0.58.0",
 ]
