@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 Basis = Literal["consolidated", "standalone", "unknown"]
+Unit = Literal["crore", "lakh", "million", "billion", "rupees", "percent", "count", "other"]
 
 
 class Chunk(BaseModel):
@@ -30,3 +31,5 @@ class Answer(BaseModel):
     found: bool
     text: str
     citations: list[Citation] = []
+    value: float | None = None  # the single number asked for, if there is one
+    unit: Unit | None = None

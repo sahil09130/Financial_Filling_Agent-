@@ -1,0 +1,16 @@
+id,question,category,split,status,answer,value,unit,tolerance,basis,document,pages
+d01,What was consolidated revenue from operations in FY2023-24?,lookup,dev,UNVERIFIED,"INR 4,635 crore",4635,crore,,consolidated,zentara_fy2024.pdf,2;3
+d02,What was consolidated revenue from operations in FY2024-25?,lookup,dev,UNVERIFIED,"INR 5,080 crore",5080,crore,,consolidated,zentara_fy2025.pdf,2;3
+d03,What was standalone profit for the year in FY2025-26?,lookup,dev,UNVERIFIED,INR 884 crore,884,crore,,standalone,zentara_fy2026.pdf,5
+d04,How much cash and cash equivalents did the group hold on 31 March 2026?,lookup,test,UNVERIFIED,"INR 1,388 crore",1388,crore,,consolidated,zentara_fy2026.pdf,4
+d05,How many employees did the group have on 31 March 2025?,lookup,dev,UNVERIFIED,"23,180 employees",23180,count,,,zentara_fy2025.pdf,6
+d06,What total dividend per equity share was recommended for FY2025-26?,lookup,test,UNVERIFIED,INR 26 per share,26,rupees,,,zentara_fy2026.pdf,6
+d07,By what percentage did consolidated revenue grow from FY2024-25 to FY2025-26?,calculation,dev,UNVERIFIED,15.0%,15.0,percent,0.05,consolidated,zentara_fy2026.pdf,2;3
+d08,What was the consolidated profit margin on revenue from operations in FY2025-26?,calculation,test,UNVERIFIED,"18.4% (1,077 of 5,842 crore)",18.4,percent,0.05,consolidated,zentara_fy2026.pdf,3
+d09,By how much did consolidated profit for the year rise from FY2024-25 to FY2025-26?,comparison,dev,UNVERIFIED,"INR 203 crore (874 to 1,077)",203,crore,,consolidated,zentara_fy2026.pdf,3
+d10,Did standalone revenue from operations rise or fall in FY2024-25 against FY2023-24?,comparison,test,UNVERIFIED,"It rose from INR 3,698 crore to INR 4,011 crore",,,,standalone,zentara_fy2025.pdf,5
+d11,Why did consolidated revenue change in FY2025-26?,explanation,dev,UNVERIFIED,Three large data engineering deals and higher demand from manufacturing clients,,,,consolidated,zentara_fy2026.pdf,2
+d12,What held back consolidated revenue growth in FY2024-25?,explanation,test,UNVERIFIED,Delayed spending from retail clients,,,,consolidated,zentara_fy2025.pdf,2
+d13,What was the chief executive's salary in FY2024-25?,unanswerable,dev,UNVERIFIED,Not in the reports,,,,,,
+d14,What was consolidated revenue from operations in FY2018-19?,unanswerable,dev,UNVERIFIED,Not in the reports,,,,,,
+d15,How much did the group spend on research and development in FY2025-26?,unanswerable,test,UNVERIFIED,Not in the reports,,,,,,

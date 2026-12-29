@@ -34,6 +34,9 @@ dev = [
     "reportlab>=5.2.0",
     "ruff>=0.17.8",
 ]
+eval = [
+    "ragas>=0.4.4",
+]
 ingest = [
     "docling>=2.159.2",
 ]

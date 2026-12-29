@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     llm_provider: str = "groq"
     llm_model: str = "openai/gpt-oss-120b"
+    judge_model: str = "openai/gpt-oss-20b"  # RAGAS; has its own free-tier quota
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     collection: str = "filings"
     top_k: int = 6

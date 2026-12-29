@@ -5,7 +5,7 @@ A production-style agent that answers questions about Infosys annual reports, do
 The approved architecture, phases and constraints are in `docs/PLAN.md`.
 
 ## Status
-Phase 1 code runs end to end with Groq on SYNTHETIC demo reports (`scripts/make_demo_pdfs.py`, fictional company). The real Infosys PDFs are not in `data/raw/` yet. Demo results are never reported as project results. Measured Groq limits: 100 requests/day, 8K tokens/min. Next: owner reviews phase 1.
+Phases 1 and 2 are built and run only on SYNTHETIC demo reports; demo numbers are never reported as project results. `eval/questions.csv` is empty until the real Infosys PDFs are in `data/raw/`; then draft the 50 UNVERIFIED rows for the owner to check and record the baseline. Phase 3 comparisons need that real baseline. Measured Groq limits: 100 requests/day, 8K tokens/min. Seen on demo data: basis label carries onto unrelated later pages; RAGAS judge (gpt-oss-20b) scored a correct table-based answer 0 faithfulness.
 
 ## How to work
 - Build one phase at a time. At the end of each: run the tests, show the real output, explain the key design choices in simple language, commit, and stop until the owner says continue.
