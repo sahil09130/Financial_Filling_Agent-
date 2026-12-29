@@ -10,3 +10,15 @@ uv run filing-agent ingest --file infosys_fy2025.pdf --pages 1-20   # timing sam
 uv run filing-agent ingest
 uv run filing-agent ask "What was consolidated revenue in FY2024-25?"
 ```
+
+## Demo data
+
+To try the pipeline without the real reports, generate three **synthetic** reports for a
+fictional company. All figures are invented.
+
+```
+uv run python scripts/make_demo_pdfs.py
+export RAW_DIR=data/demo PROCESSED_DIR=data/processed/demo
+uv run filing-agent ingest
+uv run filing-agent ask "What was consolidated revenue from operations in FY2024-25?"
+```

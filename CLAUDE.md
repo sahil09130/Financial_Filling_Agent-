@@ -5,7 +5,7 @@ A production-style agent that answers questions about Infosys annual reports, do
 The approved architecture, phases and constraints are in `docs/PLAN.md`.
 
 ## Status
-Plan approved on 2026-12-29. Setup step 3 done. Phase 1 code written and tested on synthetic data only. Waiting on setup step 4 (PDFs, `GROQ_API_KEY`, GitHub repo URL), then: 20-page timing sample, full ingest, real questions, owner confirms cited pages.
+Phase 1 code runs end to end with Groq on SYNTHETIC demo reports (`scripts/make_demo_pdfs.py`, fictional company). The real Infosys PDFs are not in `data/raw/` yet. Demo results are never reported as project results. Measured Groq limits: 100 requests/day, 8K tokens/min. Next: owner reviews phase 1.
 
 ## How to work
 - Build one phase at a time. At the end of each: run the tests, show the real output, explain the key design choices in simple language, commit, and stop until the owner says continue.
