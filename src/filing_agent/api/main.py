@@ -7,10 +7,11 @@ from pathlib import Path
 
 import groq
 import pypdfium2
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
+from filing_agent.api.limit import RateLimiter
 from filing_agent.models import Answer
 
 PDFIUM_LOCK = threading.Lock()  # PDFium is not thread-safe
@@ -20,7 +21,12 @@ class Ask(BaseModel):
     question: str = Field(min_length=1, max_length=500)
 
 
-def create_app(ask: Callable[[str], Answer], raw_dir: Path) -> FastAPI:
+def create_app(
+    ask: Callable[[str], Answer],
+    raw_dir: Path,
+    limiter: RateLimiter | None = None,
+    trust_proxy: bool = False,
+) -> FastAPI:
     app = FastAPI(title="Financial Filing Agent")
 
     @app.get("/info")
@@ -28,7 +34,13 @@ def create_app(ask: Callable[[str], Answer], raw_dir: Path) -> FastAPI:
         return {"documents": sorted(p.name for p in raw_dir.glob("*.pdf"))}
 
     @app.post("/ask")
-    def ask_question(body: Ask) -> Answer:
+    def ask_question(body: Ask, request: Request) -> Answer:
+        if limiter:
+            client = request.client.host if request.client else "unknown"
+            if trust_proxy:  # the header is only reliable behind the host's own proxy
+                client = request.headers.get("x-vercel-forwarded-for", client)
+            if refusal := limiter.check(client):
+                raise HTTPException(429, refusal)
         try:
             return ask(body.question)
         except groq.RateLimitError:

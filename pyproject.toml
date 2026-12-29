@@ -23,6 +23,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/filing_agent"]
 
+[tool.vercel]
+entrypoint = "app:app"
+
+[tool.vercel.scripts]
+build = "python deploy/fetch_models.py"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

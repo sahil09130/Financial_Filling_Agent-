@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{web,tests,eval,scripts,docs,data}/**"
+    }
+  }
+}

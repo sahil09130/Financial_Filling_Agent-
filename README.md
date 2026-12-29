@@ -15,6 +15,17 @@ uv run filing-agent ingest
 uv run filing-agent ask "What was consolidated revenue in FY2024-25?"
 ```
 
+## Hosting the demo (Vercel, two projects from this repo)
+
+The hosted backend (`app.py`) serves only the synthetic demo data in `deploy/demo/`, with a
+best-effort rate limit.
+
+1. **Backend project:** root directory = repository root. Environment variable `GROQ_API_KEY`.
+2. **Web project:** root directory = `web`. Environment variable `API_URL` = the backend's URL,
+   set before the build.
+
+Regenerate the committed demo index with `uv run python scripts/export_demo.py`.
+
 ## Demo data
 
 To try the pipeline without the real reports, generate three **synthetic** reports for a
