@@ -21,4 +21,8 @@ uv run python scripts/make_demo_pdfs.py
 export RAW_DIR=data/demo PROCESSED_DIR=data/processed/demo
 uv run filing-agent ingest
 uv run filing-agent ask "What was consolidated revenue from operations in FY2024-25?"
+uv run filing-agent serve     # web page at http://127.0.0.1:8000
 ```
+
+The local index can be opened by one process at a time, so stop `serve` before `ingest`,
+`ask` or an evaluation run on the same data.

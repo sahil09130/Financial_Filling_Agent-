@@ -1,4 +1,4 @@
-"""`filing-agent ingest` and `filing-agent ask "..."`."""
+"""`filing-agent ingest`, `filing-agent ask "..."` and `filing-agent serve`."""
 
 import argparse
 import sys
@@ -84,6 +84,37 @@ def ask(settings: Settings, question: str) -> None:
         print(f"  - {c.document}, PDF page {c.page}{printed}")
 
 
+def serve(settings: Settings, port: int) -> None:
+    import uvicorn
+    from fastembed import TextEmbedding
+    from qdrant_client import QdrantClient
+
+    from filing_agent.answer import answer_question
+    from filing_agent.api.main import create_app
+    from filing_agent.llm import make_llm
+    from filing_agent.models import Answer
+    from filing_agent.retrieval.search import search
+
+    try:
+        llm = make_llm(settings)
+    except RuntimeError as error:
+        sys.exit(str(error))
+    client = QdrantClient(path=str(settings.processed_dir / "qdrant"))
+    try:
+        if not client.collection_exists(settings.collection):
+            sys.exit("Nothing is indexed yet. Run `filing-agent ingest` first.")
+        embedder = TextEmbedding(settings.embedding_model)
+
+        def respond(question: str) -> Answer:
+            chunks = search(client, embedder, settings.collection, question, settings.top_k)
+            return answer_question(llm, question, chunks)
+
+        # Local machine only: there is no login.
+        uvicorn.run(create_app(respond, settings.raw_dir), host="127.0.0.1", port=port)
+    finally:
+        client.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="filing-agent")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -92,13 +123,17 @@ def main() -> None:
     ingest_parser.add_argument("--file", help="only this PDF in data/raw")
     ask_parser = commands.add_parser("ask", help="answer a question")
     ask_parser.add_argument("question")
+    serve_parser = commands.add_parser("serve", help="local web page")
+    serve_parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 
     settings = Settings()
     if args.command == "ingest":
         ingest(settings, args.pages, args.file)
-    else:
+    elif args.command == "ask":
         ask(settings, args.question)
+    else:
+        serve(settings, args.port)
 
 
 if __name__ == "__main__":
