@@ -8,7 +8,13 @@ from docling_core.types.doc import (
     TableData,
 )
 
-from filing_agent.ingest.chunk import chunk_documents, detect_basis, fiscal_year, split_text
+from filing_agent.ingest.chunk import (
+    chunk_documents,
+    detect_basis,
+    fiscal_year,
+    split_table,
+    split_text,
+)
 
 
 def prov(page: int) -> ProvenanceItem:
@@ -59,6 +65,20 @@ def test_detect_basis_carries_forward() -> None:
     assert detect_basis("Notes", "standalone") == "standalone"
     assert detect_basis("Consolidated balance sheet", "standalone") == "consolidated"
     assert detect_basis("Standalone and consolidated results", "standalone") == "unknown"
+
+
+def test_basis_does_not_leak_into_unrelated_sections() -> None:
+    assert detect_basis("Our people and dividend", "standalone") == "unknown"
+    assert detect_basis("2.1 Property, plant and equipment", "standalone") == "standalone"
+
+
+def test_split_table_repeats_context_and_header() -> None:
+    markdown = "| Item | Value |\n|---|---|\n" + "\n".join(f"| row{i} | {i} |" for i in range(20))
+    parts = split_table(markdown, "Company FY | INR crore", limit=100)
+
+    assert len(parts) > 1
+    assert all(p.startswith("Company FY | INR crore\n| Item | Value |\n|---|---|") for p in parts)
+    assert sum(p.count("| row") for p in parts) == 20
 
 
 def test_split_text_respects_limit_and_keeps_words() -> None:

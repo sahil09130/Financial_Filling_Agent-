@@ -19,7 +19,7 @@ def parse_range(value: str) -> tuple[int, int]:
 
 def ingest(settings: Settings, pages: tuple[int, int] | None, only: str | None) -> None:
     # Imported here so that `ask` does not need the heavy `ingest` dependencies.
-    from fastembed import TextEmbedding
+    from fastembed import SparseTextEmbedding, TextEmbedding
     from qdrant_client import QdrantClient
 
     from filing_agent.ingest.chunk import chunk_documents, fiscal_year
@@ -35,6 +35,7 @@ def ingest(settings: Settings, pages: tuple[int, int] | None, only: str | None) 
         fiscal_year(pdf.stem)  # reject a badly named file before the slow parse
 
     embedder = TextEmbedding(settings.embedding_model)
+    sparse = SparseTextEmbedding(settings.sparse_model)
     client = QdrantClient(path=str(settings.processed_dir / "qdrant"))
     try:
         for pdf in pdfs:
@@ -46,8 +47,8 @@ def ingest(settings: Settings, pages: tuple[int, int] | None, only: str | None) 
             print(f"{pdf.name}: pages {first}-{last} of {total}")
             began = time.perf_counter()
             docs = parse_pdf(pdf, settings.processed_dir, first, last, settings.page_batch)
-            chunks = chunk_documents(docs, pdf.stem, settings.chunk_chars)
-            index_chunks(client, embedder, settings.collection, chunks)
+            chunks = chunk_documents(docs, pdf.stem, settings.chunk_chars, settings.table_chunks)
+            index_chunks(client, embedder, sparse, settings.collection, chunks)
             tables = sum(c.type == "table" for c in chunks)
             print(
                 f"  indexed {len(chunks)} chunks ({tables} table) "
@@ -58,23 +59,18 @@ def ingest(settings: Settings, pages: tuple[int, int] | None, only: str | None) 
 
 
 def ask(settings: Settings, question: str) -> None:
-    from fastembed import TextEmbedding
     from qdrant_client import QdrantClient
 
     from filing_agent.answer import answer_question
     from filing_agent.llm import make_llm
-    from filing_agent.retrieval.search import search
+    from filing_agent.retrieval.search import open_retriever
 
-    try:
-        llm = make_llm(settings)  # fail early if the key is missing
-    except RuntimeError as error:
-        sys.exit(str(error))
     client = QdrantClient(path=str(settings.processed_dir / "qdrant"))
     try:
-        if not client.collection_exists(settings.collection):
-            sys.exit("Nothing is indexed yet. Run `filing-agent ingest` first.")
-        embedder = TextEmbedding(settings.embedding_model)
-        chunks = search(client, embedder, settings.collection, question, settings.top_k)
+        llm = make_llm(settings)  # fail early if the key is missing
+        chunks = open_retriever(client, settings).search(question)
+    except RuntimeError as error:
+        sys.exit(str(error))
     finally:
         client.close()
     answer = answer_question(llm, question, chunks)
@@ -86,28 +82,24 @@ def ask(settings: Settings, question: str) -> None:
 
 def serve(settings: Settings, port: int) -> None:
     import uvicorn
-    from fastembed import TextEmbedding
     from qdrant_client import QdrantClient
 
     from filing_agent.answer import answer_question
     from filing_agent.api.main import create_app
     from filing_agent.llm import make_llm
     from filing_agent.models import Answer
-    from filing_agent.retrieval.search import search
+    from filing_agent.retrieval.search import open_retriever
 
-    try:
-        llm = make_llm(settings)
-    except RuntimeError as error:
-        sys.exit(str(error))
     client = QdrantClient(path=str(settings.processed_dir / "qdrant"))
     try:
-        if not client.collection_exists(settings.collection):
-            sys.exit("Nothing is indexed yet. Run `filing-agent ingest` first.")
-        embedder = TextEmbedding(settings.embedding_model)
+        try:
+            llm = make_llm(settings)
+            retriever = open_retriever(client, settings)
+        except RuntimeError as error:
+            sys.exit(str(error))
 
         def respond(question: str) -> Answer:
-            chunks = search(client, embedder, settings.collection, question, settings.top_k)
-            return answer_question(llm, question, chunks)
+            return answer_question(llm, question, retriever.search(question))
 
         # Local machine only: there is no login.
         uvicorn.run(create_app(respond, settings.raw_dir), host="127.0.0.1", port=port)

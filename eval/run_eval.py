@@ -15,7 +15,6 @@ from pathlib import Path
 
 import groq
 import openai
-from fastembed import TextEmbedding
 from qdrant_client import QdrantClient
 
 from filing_agent.answer import SYSTEM, Draft, answer_question, format_sources
@@ -23,7 +22,7 @@ from filing_agent.config import ROOT, Settings
 from filing_agent.evaluation import Question, Result, first_rank, load_questions, summarise
 from filing_agent.llm import make_llm
 from filing_agent.models import Answer, Chunk
-from filing_agent.retrieval.search import search
+from filing_agent.retrieval.search import open_retriever
 
 RATE_LIMITS = (groq.RateLimitError, openai.RateLimitError)
 
@@ -102,19 +101,13 @@ def run(
 ) -> list[Result]:
     client = QdrantClient(path=str(settings.processed_dir / "qdrant"))
     try:
-        if not client.collection_exists(settings.collection):
-            sys.exit("Nothing is indexed yet. Run `filing-agent ingest` first.")
-        indexed = {
-            p.payload["document"]
-            for p in client.scroll(settings.collection, limit=100_000, with_vectors=False)[0]
-        }
-        if missing := {q.document for q in questions if q.document} - indexed:
+        try:
+            retriever = open_retriever(client, settings)
+        except RuntimeError as error:
+            sys.exit(str(error))
+        if missing := {q.document for q in questions if q.document} - retriever.documents:
             sys.exit(f"Not indexed, so these scores would be meaningless: {sorted(missing)}")
-        embedder = TextEmbedding(settings.embedding_model)
-        retrieved = [
-            search(client, embedder, settings.collection, q.question, settings.top_k)
-            for q in questions
-        ]
+        retrieved = [retriever.search(q.question) for q in questions]
     finally:
         client.close()
 
@@ -184,6 +177,9 @@ def main() -> None:
         "judge_model": settings.judge_model if args.ragas else None,
         "embedding_model": settings.embedding_model,
         "top_k": settings.top_k,
+        "retrieval": settings.model_dump(
+            include={"table_chunks", "metadata_filters", "hybrid", "rerank"}
+        ),
         "scores": scores,
         "results": [r.model_dump(mode="json") for r in results],
     }

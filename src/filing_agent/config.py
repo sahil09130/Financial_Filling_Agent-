@@ -16,7 +16,15 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-oss-120b"
     judge_model: str = "openai/gpt-oss-20b"  # RAGAS; has its own free-tier quota
     embedding_model: str = "BAAI/bge-small-en-v1.5"
-    collection: str = "filings"
+    sparse_model: str = "Qdrant/bm25"
+    reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    collection: str = "filings_hybrid"
+    # Retrieval improvements, each switchable so its effect can be measured.
+    table_chunks: bool = True  # changing this needs a re-ingest
+    metadata_filters: bool = True
+    hybrid: bool = True
+    rerank: bool = True
+    candidates: int = 20  # fetched before fusion and reranking
     top_k: int = 6
     # bge-small reads at most 512 tokens, so chunks stay near that size.
     chunk_chars: int = 1500

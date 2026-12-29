@@ -22,7 +22,11 @@ check the answer, value, unit and basis, then change `UNVERIFIED` to `VERIFIED`.
 - **citation_accuracy**: of answered questions, how many cite an expected page.
 - **faithfulness, context_precision, context_recall** (`--ragas`): judged by a second model.
 
+`compare_retrieval.py` adds each retrieval improvement in turn and prints the page scores after
+each one, with no LLM calls.
+
 ```
 export RAW_DIR=data/demo PROCESSED_DIR=data/processed/demo
 uv run python eval/run_eval.py --questions eval/demo_questions.csv --include-unverified --split all
+uv run python eval/compare_retrieval.py --questions eval/demo_questions.csv --include-unverified
 ```
